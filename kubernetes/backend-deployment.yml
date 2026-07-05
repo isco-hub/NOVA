@@ -1,0 +1,74 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nova-backend
+  labels:
+    app: nova
+    tier: backend
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: nova
+      tier: backend
+  template:
+    metadata:
+      labels:
+        app: nova
+        tier: backend
+    spec:
+      containers:
+        - name: backend
+          image: ghcr.io/nova/backend:latest
+          ports:
+            - containerPort: 8000
+          env:
+            - name: APP_ENV
+              value: "production"
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: nova-secrets
+                  key: database-url
+            - name: REDIS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: nova-secrets
+                  key: redis-url
+            - name: JWT_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: nova-secrets
+                  key: jwt-secret
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "250m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nova-backend
+spec:
+  selector:
+    app: nova
+    tier: backend
+  ports:
+    - port: 8000
+      targetPort: 8000
+  type: ClusterIP
